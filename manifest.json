@@ -1,0 +1,32 @@
+{
+  "name": "Учимся с Егором",
+  "short_name": "Егор",
+  "description": "Учебное приложение для Егора: английский, русский, математика, окружающий мир, грамотность, стихи.",
+  "lang": "ru",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef6ff",
+  "theme_color": "#1e88e5",
+  "icons": [
+    {
+      "src": "./icon-512.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
