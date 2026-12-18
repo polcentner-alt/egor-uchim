@@ -55,7 +55,8 @@ button:active{transform:scale(.985)}
 .small{font-size:13px;color:#5d6d7a;text-align:center;margin-top:10px}
 .pop{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);background:#2e7d32;color:#fff;font-size:30px;padding:12px 22px;border-radius:20px;opacity:0;transition:.35s;pointer-events:none;z-index:20;text-align:center}
 .pop.bad{background:#c62828}
-#note{position:fixed;left:0;right:0;bottom:8px;text-align:center;font-size:13px;color:#456;pointer-events:none;z-index:6}
+#note{position:fixed;left:0;right:0;bottom:10px;text-align:center;font-size:13px;color:#456;pointer-events:none;z-index:6}
+#note span{display:inline-block;background:rgba(255,255,255,.95);border:1px solid #d7e3f0;border-radius:12px;padding:5px 12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .hint{background:#fff8e1;border:1px solid #ffe082;border-radius:12px;padding:9px 12px;font-size:15px;margin-top:10px}
 .bar{height:12px;background:#e3ebf2;border-radius:8px;overflow:hidden;margin:6px 0}
 .bar i{display:block;height:100%;background:#43a047;border-radius:8px}
@@ -1087,7 +1088,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+
 const dayAdd=(d,n)=>{const t=new Date(d+'T00:00:00');t.setDate(t.getDate()+n);return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate());};
 const daysSince=d=>Math.round((new Date(today()+'T00:00:00')-new Date(d+'T00:00:00'))/864e5);
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;};
-function note(m){const n=$('note');if(!n)return;n.textContent=m||'';if(m)setTimeout(()=>{if(n.textContent===m)n.textContent='';},4500);}
+function note(m){const n=$('note');if(!n)return;n.innerHTML=m?'<span>'+esc(m)+'</span>':'';if(m)setTimeout(()=>{if(n.textContent===m)n.innerHTML='';},4500);}
 const LAT='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const CYR='абвгдеёжзийклмнопрстуфхцчшщыэюя';
 function lettersOf(s){try{return Array.from(String(s||'')).filter(ch=>/\p{L}/u.test(ch));}catch(e){return String(s||'').split('').filter(ch=>/[A-Za-zА-Яа-яЁё]/.test(ch));}}
@@ -2300,6 +2301,34 @@ function pcheckRun(kind,id){
   PC={list:shuffle(pool).slice(0,10),n:0,ok:0};
   pcheckStep();
 }
+/* Вопрос для устной проверки: готовый q → условие из e → «соотнеси пары» → общее напоминание */
+const PC_GENERIC={'Выбор':1,'Задача':1,'Ситуация':1,'Соотнеси':1,'Соотнеси слово и родственное':1,
+  'Вставь букву':1,'Вставь число':1,'Вставь слово':1,'Что дальше?':1,'Верно или неверно':1,'Что лишнее?':1};
+function pcPairs(w){return (w.pairs&&w.pairs.length)?w.pairs:null;}
+function pcQ(w){
+  const pairs=pcPairs(w);
+  let q=String(w.q||'').replace('  ВОПРОС: ','\n\n').trim();
+  if(!q&&pairs)q=pairs.map(p=>p[0]+' — '+p[1]).join('\n');
+  if(!q){const e=String(w.e||'').trim();if(e&&!PC_GENERIC[e])q=e;}
+  if(!q)q='Задание из темы «'+(w.topic||'урок')+'»';
+  /* «что здесь лишнее» — нужен сам список слов, иначе нечего спрашивать */
+  if(w.type==='odd'&&w.opts&&w.opts.length)q=w.opts.join(', ');
+  return q;
+}
+/* Подсказка над вопросом — по типу задания */
+function pcPrompt(w,q){
+  const ty=w.type||'';
+  return ty==='calc'?(/\?/.test(String(q||''))?'Сколько будет?':'Какое число?')
+    :ty==='problem'?'Сколько получится?'
+    :ty==='situ'?'Что нужно сделать?'
+    :ty==='tf'?'Верно или неверно?'
+    :ty==='odd'?'Что здесь лишнее?'
+    :ty==='order'?'Что будет дальше?'
+    :ty==='fill'?'Какое слово подходит?'
+    :ty==='letter'?'Какая буква пропущена?'
+    :ty==='match'?'Соотнеси пары'
+    :'Спросите ребёнка задание и оцените ответ';
+}
 function pcheckStep(){
   if(PC.n>=PC.list.length){
     app().innerHTML='<button class="back" onclick="parentHome()">← В меню</button><div class="card">'
@@ -2309,24 +2338,19 @@ function pcheckStep(){
   const w=PC.list[PC.n];
   const s=SUBJECTS[w.sid]||sub();
   let body;
-  if(w.type||w.q){
+  if(w.type||w.q||w.pairs||w.opts){
     /* задание (математика, мир, русский, грамотность) — спрашиваем задание, а не слово */
-    const q=String(w.q||w.e).replace('  ВОПРОС: ','\n\n');
     const ty=w.type||'';
-    const prompt=ty==='calc'?'Сколько будет?'
-      :ty==='problem'?'Сколько получится?'
-      :ty==='situ'?'Что нужно сделать?'
-      :ty==='tf'?'Верно или неверно?'
-      :ty==='odd'?'Что здесь лишнее?'
-      :ty==='order'?'Что будет дальше?'
-      :ty==='fill'?'Какое слово подходит?'
-      :ty==='letter'?'Какая буква пропущена?'
-      :ty==='match'?'Соотнеси пары'
-      :'Спросите ребёнка задание и оцените ответ';
+    const pairs=(w.pairs&&w.pairs.length)?w.pairs:null;
+    /* вопрос строим по единым правилам — см. pcQ() */
+    const q=pcQ(w);
+    const prompt=pcPrompt(w,q);
+    const ans=pairs?pairs.map(p=>p[0]+' — '+p[1]).join('\n'):String(w.r||'');
     body='<div class="card"><div class="tr">'+prompt+'</div>'
       +'<div class="en" style="font-size:'+(ty==='calc'?'30px':'20px')+';line-height:1.45;white-space:pre-line">'+esc(q)+'</div>'
       +(w.i?'<div class="emoji" style="font-size:38px;margin-top:8px">'+w.i+'</div>':'')
-      +'<div id="rev" style="visibility:hidden"><div class="ru" style="font-size:26px">Ответ: '+esc(w.r)+'</div>'
+      +'<div id="rev" style="visibility:hidden">'
+      +(ans?'<div class="ru" style="font-size:'+(pairs?'20px':'26px')+';white-space:pre-line">Ответ: '+esc(ans)+'</div>':'')
       +(w.ex?'<div class="tr" style="font-size:14px">'+esc(w.ex)+'</div>':'')+'</div>'
       +'<button class="sp" onclick="pcShow()">👁️ Показать ответ</button>'
       +(s.tts?'<button class="warn" onclick="pcSayQ()">🔊 Прочитать вопрос</button>':'')+'</div>';
@@ -2349,7 +2373,12 @@ function pcShow(){
   const a=$('rev'),b=$('revtr');if(a)a.style.visibility='visible';if(b)b.style.visibility='visible';
 }
 function pcSay(){const w=PC.list[PC.n];say(w.e,null,(SUBJECTS[w.sid]||{}).lang||'en-GB');}
-function pcSayQ(){const w=PC.list[PC.n];const s=SUBJECTS[w.sid]||sub();say(String(w.q||w.e||'').replace('  ВОПРОС: ','. '),null,s.lang||'ru-RU');}
+function pcSayQ(){
+  const w=PC.list[PC.n];const s=SUBJECTS[w.sid]||sub();
+  const q=pcQ(w);
+  const t=(pcPrompt(w,q)+'. '+q).replace(/\n+/g,'. ').replace(/\s+/g,' ').trim();
+  say(t,null,s.lang||'ru-RU');
+}
 function pcAns(ok){
   const w=PC.list[PC.n];
   if(ok){PC.ok++;touch();dayStat().ok++;subStat(w.sid).ok++;markRight(w.key);if(mayPay(w.key))pay(2,w.key,w.sid);}
@@ -2675,7 +2704,7 @@ function bindQuiz(){
 }
 
 /* ===== ЗАПУСК ===== */
-const APP_VER='2026-12-17.7';
+const APP_VER='2026-12-17.8';
 let NEW_VER='';
 /* Обновление: тихо проверяем новую версию, кнопка появляется только в панели родителя. */
 async function checkUpdate(){
