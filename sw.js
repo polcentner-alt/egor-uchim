@@ -1,7 +1,7 @@
 /* Service worker: офлайн + мгновенный запуск приложения.
-   v17: страница отдаётся из кэша сразу (stale-while-revalidate) — запуск без ожидания сети,
+   v20: страница отдаётся из кэша сразу (stale-while-revalidate) — запуск без ожидания сети,
    обновление подтягивается фоном. При установке тянем ОДИН раз страницу, а не три. */
-const CACHE='egor-v17';
+const CACHE='egor-v20';
 const SCOPE=self.registration.scope;
 const APP=new URL('index.html',SCOPE).href;
 const ROOT=SCOPE;
