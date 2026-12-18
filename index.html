@@ -2675,7 +2675,7 @@ function bindQuiz(){
 }
 
 /* ===== ЗАПУСК ===== */
-const APP_VER='2026-12-17.6';
+const APP_VER='2026-12-17.7';
 let NEW_VER='';
 /* Обновление: тихо проверяем новую версию, кнопка появляется только в панели родителя. */
 async function checkUpdate(){
@@ -2689,6 +2689,7 @@ async function checkUpdate(){
 }
 async function applyUpdate(){
   note('⬆️ Обновляю…');
+  window.__swReloaded=1;
   try{if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}}catch(e){}
   try{
     const reg=await navigator.serviceWorker.getRegistration();
@@ -2746,7 +2747,13 @@ function init(){
     if(e.key==='Enter'){const t=$('tin');if(t)typeCheck();}
   });
   if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){
+    /* был ли страницей уже управлять service worker: при первом запуске контроллера нет,
+       и перезагружать страницу не нужно — только когда пришла новая версия */
+    const SW_BEFORE=!!navigator.serviceWorker.controller;
     try{navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      if(SW_BEFORE&&!window.__swReloaded){window.__swReloaded=1;setTimeout(()=>location.reload(),300);}
+    });
   }
   setTimeout(()=>{checkUpdate();},1200);
 }

@@ -1,7 +1,9 @@
 /* Service worker: офлайн + мгновенный запуск приложения.
-   v20: страница отдаётся из кэша сразу (stale-while-revalidate) — запуск без ожидания сети,
-   обновление подтягивается фоном. При установке тянем ОДИН раз страницу, а не три. */
-const CACHE='egor-v20';
+   v21: имя кэша подставляется из номера версии (2026-12-17.7) — при выходе новой версии
+   service worker ставит свежий кэш, и старая страница больше не «залипает».
+   version.json всегда берётся из сети (иначе приложение не видит обновление).
+   Страница отдаётся из кэша сразу (stale-while-revalidate) — запуск без ожидания сети. */
+const CACHE='egor-2026-12-17.7';
 const SCOPE=self.registration.scope;
 const APP=new URL('index.html',SCOPE).href;
 const ROOT=SCOPE;
@@ -57,6 +59,14 @@ self.addEventListener('fetch',e=>{
       const res=await network;
       return res||new Response(OFFLINE_HTML,{headers:{'Content-Type':'text/html; charset=utf-8'}});
     })());
+    return;
+  }
+  if(u.pathname.endsWith('version.json')){
+    /* номер версии — всегда из сети, иначе приложение не заметит обновление */
+    e.respondWith(fetch(e.request).then(res=>{
+      if(res&&res.status===200){const copy=res.clone();caches.open(CACHE).then(c=>c.put(e.request,copy)).catch(()=>{});}
+      return res;
+    }).catch(()=>caches.match(e.request)));
     return;
   }
   e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{
