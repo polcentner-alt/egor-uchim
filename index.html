@@ -1316,6 +1316,13 @@ function stuckList(){
   for(const k in S.wrong){if(k.indexOf(p)!==0)continue;const w=W(k);if(w)out.push(w);}
   return out;
 }
+/* ошибки по ВСЕМ предметам: иначе ошибка из математики прячется, пока открыта другая вкладка
+   (счётчик показывал 0, кнопка исчезала — выглядело как «не пересчитывалось») */
+function stuckListAll(){
+  const out=[];
+  for(const k in S.wrong){const w=W(k);if(w)out.push(w);}
+  return out;
+}
 
 /* ===== ДЕНЬГИ, ПРОГРЕСС, СЕРИИ ===== */
 const BOX=[1,3,7,30,60];
@@ -1611,7 +1618,7 @@ function endSession(){
 function menu(){
   sessStop();
   const s=sub();
-  const due=dueList().length,st=stuckList().length,learned=learnedCount();
+  const due=dueList().length,st=stuckListAll().length,learned=learnedCount();
   const phr=(s.phrases||[]).length;
   app().innerHTML=
     '<div class="card" style="min-height:0"><div class="hero"><img src="icon-192.png" alt=""></div><div class="en">Привет, Егор!</div>'
@@ -1729,7 +1736,7 @@ function reviewStart(){
   cardsDraw();
 }
 function stuckStart(kind,id){
-  let pool=stuckList();
+  let pool=stuckListAll();
   if(kind){const t=topicByKey(kind,id);const ks=new Set(wordsOf(t).map(w=>w.key));pool=pool.filter(w=>ks.has(w.key));}
   pool=shuffle(pool).slice(0,5);
   if(!pool.length){note('Застрявших слов нет — молодец!');return;}
@@ -2299,7 +2306,7 @@ function subjectBlocks(){
     +'<div class="cnt">повтор: '+r.due+' · застряли: '+r.stuck+'</div></div>').join('');
 }
 function parentHome(){
-  const learned=learnedCount(),total=allW().length,due=dueList().length,st=stuckList().length;
+  const learned=learnedCount(),total=allW().length,due=dueList().length,st=stuckListAll().length;
   const last=S.streak.last,silent=last?daysSince(last):null;
   app().innerHTML='<button class="back" onclick="menu()">← Назад</button>'
     +'<div class="card" style="min-height:0"><div class="emoji">👨</div><div class="en">Панель папы</div>'
@@ -2339,7 +2346,7 @@ function pstats(){
     +'<div class="goal"><b>По предметам</b>'+subjectBlocks()+'</div>'
     +'<div class="goal"><b>Темы: '+esc(sub().name)+'</b>'+tps.map(o=>'<div style="margin-top:8px"><div class="cnt">'+o.t.icon+' '+esc(o.t.name)+' — '+o.ln+'/'+o.tt+'</div>'
       +'<div class="bar'+(o.ln===0?' red':'')+'"><i style="width:'+(o.tt?Math.round(o.ln/o.tt*100):0)+'%"></i></div></div>').join('')+'</div>'
-    +'<div class="goal"><b>Застрявшие слова</b>'+(stuckList().length?stuckList().map(w=>'<div class="cnt">'+w.i+' '+esc(w.e)+' ['+esc(w.t)+'] — ошибок: '+(S.wrong[w.key]||0)+'</div>').join(''):'<div class="cnt">нет — отлично!</div>')+'</div>'
+    +'<div class="goal"><b>Застрявшие слова</b>'+(stuckListAll().length?stuckListAll().map(w=>'<div class="cnt">'+w.i+' '+esc(w.e)+' ['+esc(w.t)+'] — ошибок: '+(S.wrong[w.key]||0)+'</div>').join(''):'<div class="cnt">нет — отлично!</div>')+'</div>'
     +'<div class="menu"><button class="big ok" onclick="copyReport()">📋 Скопировать отчёт</button>'
     +'<button class="big" onclick="parentHome()">← Назад</button></div>';
 }
@@ -2788,7 +2795,7 @@ function bindQuiz(){
 }
 
 /* ===== ЗАПУСК ===== */
-const APP_VER='2026-12-23.5';
+const APP_VER='2026-12-23.6';
 let NEW_VER='';
 /* Обновление: тихо проверяем новую версию, кнопка появляется только в панели родителя. */
 async function checkUpdate(){
@@ -3577,7 +3584,7 @@ function oralStart(){
   quizDraw();
 }
 function fixAll(){
-  const pool=stuckList();
+  const pool=stuckListAll();
   if(!pool.length){note('Ошибок нет — молодец!');return;}
   QUIZ={kind:'x',id:'m',t:{sid:cur(),name:'Ошибки'},fmt:'all',list:shuffle(pool).slice(0,10),n:0,mode:'fixall'};
   quizDraw();
@@ -3588,7 +3595,7 @@ quizEnd=function(){
   const ok=QUIZ.okCount||0,tot=QUIZ.list.length,sid=QUIZ.t.sid||cur(),isFix=(QUIZ.mode==='fix'||QUIZ.mode==='fixall');
   const v=endView(ok,tot,isFix),p=v.p;
   let left=-1;
-  if(QUIZ.mode==='fixall')left=stuckList().length;
+  if(QUIZ.mode==='fixall')left=stuckListAll().length;
   if(QUIZ.mode==='fix'&&QUIZ.ti!==undefined)left=wordsOf(topicByKey('b',String(QUIZ.ti))).filter(w=>S.wrong[w.key]).length;
   let head='<div class="endbig">'+v.e+'</div><div class="en">'+v.t+'</div><div class="tr">'+v.s+'</div>';
   if(isFix)head+='<div class="tr">'+(left===0?'Ошибок больше нет! 🎯':'Осталось ошибок: <b>'+left+'</b>')+'</div>';
