@@ -2249,6 +2249,7 @@ function parentGate(){
     +'<div class="en">'+(need?'Задайте код':'Для родителей')+'</div>'
     +'<div class="tr">'+(need?'Придумай 4 цифры и запомни их':'Введите код')+'</div>'
     +'<div class="pinbox" id="pinbox">••••</div></div>'
+    +'<div class="cnt">🧩 Версия приложения: '+APP_VER+'</div>'
     +'<div class="pin">'+['1','2','3','4','5','6','7','8','9','0','⌫','✓'].map(k=>'<button onclick="pinKey(\''+k+'\')">'+k+'</button>').join('')+'</div>'
     +'<div class="menu"><button onclick="forgotPin()">🔑 Забыл код?</button></div>';
 }
@@ -2316,7 +2317,9 @@ function parentHome(){
     +'<div class="kv"><span>🎯 Застряли</span><b>'+st+'</b></div>'
     +'<div class="kv"><span>🔥 Серия дней</span><b>'+S.streak.cur+' (рекорд '+S.streak.best+')</b></div>'
     +'<div class="kv"><span>📈 За 7 дней</span><b>'+ok7()+' верных · '+rub7()+' ₽</b></div>'
-    +(NEW_VER?'<button class="big ok" onclick="applyUpdate()">⬆️ Обновить приложение</button>':'')
+    +'<div class="kv"><span>🧩 Версия приложения</span><b>'+APP_VER+'</b></div>'
+    +'<div class="cnt">Если версия старая — обновите: Родителю → код → «Обновить приложение»</div>'
+    +(NEW_VER?'<button class="big ok" onclick="applyUpdate()">⬆️ Обновить приложение</button>':'<button class="big" onclick="checkUpdateNow()">🔄 Проверить обновление</button>')
     +(silent>=2?'<div class="hint">⚠️ Егор не занимался '+silent+' дн. Покажите ему задание!</div>':'')
     +'</div>'
     +'<div class="menu">'
@@ -2795,17 +2798,25 @@ function bindQuiz(){
 }
 
 /* ===== ЗАПУСК ===== */
-const APP_VER='2026-12-24.1';
+const APP_VER='2026-12-24.3';
 let NEW_VER='';
 /* Обновление: тихо проверяем новую версию, кнопка появляется только в панели родителя. */
+/* Сервер отдаёт старую версию? Формат "2026-12-24.2" сравнивается по длине. */
+function verGT(a,b){return String(a||'').localeCompare(String(b||''))>0;}
 async function checkUpdate(){
   if(location.protocol.indexOf('http')!==0)return;
   try{
     const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});
     if(!r.ok)return;
     const j=await r.json();
-    if(j&&j.v&&j.v!==APP_VER)NEW_VER=j.v;
+    if(j&&j.v&&j.v!==APP_VER){ if(verGT(j.v,APP_VER))NEW_VER=j.v; }
   }catch(e){}
+}
+/* Кнопка в панели родителя: сама спрашивает сервер, что доступно. */
+async function checkUpdateNow(){
+  await checkUpdate();
+  if(NEW_VER){ note('⬆️ Новая версия '+NEW_VER+' — обновите приложение'); parentHome(); return; }
+  note('✅ Уже свежая версия');
 }
 async function applyUpdate(){
   note('⬆️ Обновляю…');
@@ -3347,7 +3358,7 @@ const LESSONS={
   ],
   "ru": [
     "Гласных букв 10: а, о, у, ы, э, я, ё, ю, и, е. В слове столько слогов, сколько в нём гласных. Согласные звуки бывают звонкие и глухие, твёрдые и мягкие.",
-    "Безударную гласную проверяй: подбери родственное слово, где она под ударением. В_да — воды, г_ра — горы.",
+    "Безударную гласную проверяй: подбери родственное слово, где она под ударением. вода — воды, гора — горы.",
     "Мягкий знак (ь) показывает мягкость согласного: конь. Разделительный ь пишем перед е, ё, ю, я, и: семья, друзья. Ещё ь пишем в существительных женского рода после шипящих: мышь, рожь.",
     "Разделительный твёрдый знак (ъ) пишем после приставки на согласную перед е, ё, ю, я: съел, объявление.",
     "Буква й — согласная (чай, мой). Буква ы никогда не стоит в начале слова. Жи—ши пиши с и, ча—ща с а, чу—щу с у.",
@@ -3955,6 +3966,7 @@ function speakLocal(text,cb,lang){
     const L=lang||CUR_LANG,ru=L==='ru-RU';
     const v=bestVoice(L);
     if(!v)return false;                 // голоса для этого языка на телефоне нет
+    if(ru?!/^ru/i.test(v.lang||''):!/^en/i.test(v.lang||''))return false; // голос не того языка
     const u=new SpeechSynthesisUtterance(text);
     u.lang=L;u.rate=ru?0.95:0.85;u.pitch=1;u.voice=v;
     let done=false;
@@ -3966,15 +3978,22 @@ function speakLocal(text,cb,lang){
     return true;
   }catch(e){return false;}
 }
+/* язык текста определяем сами: русский текст нельзя читать английским голосом */
+function langOf(t,lang){
+  const s=String(t||'');
+  if(/[\u0400-\u04FF]/.test(s))return 'ru-RU';
+  if(/[A-Za-z]/.test(s))return 'en-GB';
+  return lang||CUR_LANG;
+}
 const _say0=say;
 say=async function(text,cb,lang){
-  const L=lang||CUR_LANG,clean=cleanText(text);
+  const L=langOf(text,lang),clean=cleanText(text);
   // берём ЛЮБОЙ голос для языка: свой голос телефона надёжнее внешнего сервиса
   if(clean&&bestVoice(L)){
     stopAudio();note('🔊 '+clean);
     if(speakLocal(clean,cb,L))return;
   }
-  return _say0(text,cb,lang);
+  return _say0(text,cb,L);
 };
 try{if('speechSynthesis' in window){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{speechSynthesis.getVoices();};}}catch(e){}
 function voiceSettings(){
