@@ -2795,7 +2795,7 @@ function bindQuiz(){
 }
 
 /* ===== ЗАПУСК ===== */
-const APP_VER='2026-12-23.6';
+const APP_VER='2026-12-24.1';
 let NEW_VER='';
 /* Обновление: тихо проверяем новую версию, кнопка появляется только в панели родителя. */
 async function checkUpdate(){
@@ -3502,6 +3502,9 @@ openTopic=function(kind,id){
 };
 /* ===== Правило темы: учим по шагам, слова постепенно прячутся ===== */
 let RULE_PEEK=false;
+/* Темы, где текст — НЕ правило, а подсказка «как работать с заданием».
+   Их не надо «учить»: показываем как справку, без мини-игры и без денег. */
+const HOWTO={'fg:0':1,'ru:20':1};
 function ruleSt(sid,ti){if(!S.rules)S.rules={};const k=sid+':'+ti;if(!S.rules[k])S.rules[k]={st:0,done:0};return S.rules[k];}
 function ruleHide(text,lvl){
   const toks=String(text).split(/(\s+)/);let wi=0;
@@ -3524,6 +3527,9 @@ function ruleHide(text,lvl){
 }
 function ruleBlock(sid,ti,les,hasText){
   const R=ruleSt(sid,ti);
+  if(HOWTO[sid+':'+ti])return '<div class="goal" style="border-left:6px solid #5e35b1"><b>📌 Как работать с заданием</b>'
+    +'<div style="margin-top:6px;font-size:18px;line-height:1.5">'+esc(les)+'</div>'
+    +'<div class="row"><button onclick="say(lessonOf(cur(),'+ti+'),null,\'ru-RU\')">🔊 Прочитать</button></div></div>';
   if(!hasText)return '<div class="goal"><b>📖 Правило</b><div style="margin-top:6px;font-size:18px;line-height:1.5">'+esc(les)+'</div></div>';
   if(R.done)return '<div class="goal" style="border-left:6px solid #43a047"><b>✅ Правило выучено</b><div style="margin-top:6px;font-size:18px;line-height:1.5">'+esc(les)+'</div>'
     +'<div class="row"><button onclick="say(lessonOf(cur(),'+ti+'),null,\'ru-RU\')">🔊 Прочитать</button><button onclick="ruleRepeat('+ti+')">🔁 Повторить</button></div></div>';
@@ -3554,7 +3560,7 @@ function lessonTopic(ti){
   const sid=cur(),s=sub(),u=s.themes[ti];if(!u){menu();return;}
   const g=GR(sid)[ti],ws=wordsOf(topicByKey('b',String(ti))),wr=ws.filter(w=>S.wrong[w.key]).length;
   const raw=lessonOf(sid,ti),hasText=!!raw,les=raw||'Прочитай правило в учебнике по этой теме.';
-  const R=ruleSt(sid,ti),ruleOpen=hasText&&!R.done;
+  const R=ruleSt(sid,ti),ruleOpen=hasText&&!R.done&&!HOWTO[sid+':'+ti];
   const main=ruleOpen?-1:(wr?0:1);
   app().innerHTML='<button class="back" onclick="openTopics()">← Оглавление</button>'
    +'<div class="card" style="min-height:0"><div class="en">'+(ti+1)+'. '+esc(u.u)+'</div>'
